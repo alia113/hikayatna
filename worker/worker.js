@@ -587,6 +587,9 @@ export default {
             : null,
           answered: !!(current && current.answer),
           answerId: current && current.answer ? current.answer.id : null,
+          answerAudioUrl: current && current.answer
+            ? `${url.origin}/api/audio?k=${encodeURIComponent(current.answer.audioKey)}&t=${url.searchParams.get('t')}`
+            : null,
         });
       }
 
@@ -711,6 +714,11 @@ export default {
       if (path === '/api/audio' && req.method === 'GET') {
         const key = url.searchParams.get('k') || '';
         if (!key.startsWith('au/')) return bad('مفتاح غير مسموح', 400);
+        const tok = await resolveToken(env, url.searchParams.get('t'));
+        if (!tok) return bad('الرابط مش صحيح', 401);
+        const parts = key.split('/');
+        const fidFromKey = key.startsWith('au/q/') || key.startsWith('au/a/') || key.startsWith('au/v/') ? parts[2] : null;
+        if (fidFromKey && fidFromKey !== tok.fid) return bad('الصوت مش من عيلتك', 403);
         const { value, metadata } = await env.KV.getWithMetadata(key, 'arrayBuffer');
         if (!value) return bad('الصوت مش موجود', 404);
         return new Response(value, {

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>حكايتنا</title>
+<meta name="description" content="حكايتنا · سؤال كل أسبوع بصوت العيلة، وجواب بصوت الكبير، وخط زمني للحكايات.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F5F1E6">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="حكايتنا">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app" class="app">
+  <div class="boot" id="boot">
+    <p class="boot-mark">حكايتنا</p>
+  </div>
+</div>
+<nav id="tabbar" class="tabbar" hidden>
+  <a href="#/" data-tab="home">البيت</a>
+  <a href="#/family" data-tab="family">العيلة</a>
+  <a href="#/timeline" data-tab="timeline">الخط الزمني</a>
+  <a href="#/settings" data-tab="settings">الإعدادات</a>
+</nav>
+<div id="sheet" class="sheet" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
