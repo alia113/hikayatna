@@ -260,13 +260,18 @@ async function transcribe(env, fid, weekNumber) {
     }
     if (!out) throw new Error(err || 'فشل التفريغ');
     const text = (out.text || '').trim();
+    const alreadyEdited = !!ans.transcriptEditedBy;
     const segments = Array.isArray(out.segments)
       ? out.segments.map((s) => ({ start: s.start, end: s.end, text: (s.text || '').trim() }))
       : [];
-    ans.transcript = text;
-    ans.transcriptOriginal = text;
+    if (!alreadyEdited) {
+      ans.transcript = text;
+      ans.transcriptOriginal = text;
+    } else if (!ans.transcriptOriginal) {
+      ans.transcriptOriginal = text;
+    }
     ans.segments = segments;
-    ans.status = text ? 'transcribed' : 'empty';
+    ans.status = (ans.transcript || text) ? 'transcribed' : 'empty';
     ans.transcribedAt = new Date().toISOString();
     ans.sttModel = used;
     if (!ans.title) ans.title = topicOf(text) || 'حكاية الأسبوع';
@@ -351,6 +356,7 @@ export default {
           yearStart: year,
           createdAt: new Date().toISOString(),
           plan: 'v1',
+          code: rnd(3).toUpperCase(),
           templateChoice: null,
           builderId: null,
           elderId: null,
@@ -716,15 +722,54 @@ export default {
         return json({ voice });
       }
 
+      // ---- story by family code (what a printed QR points at) ----
+      if (path === '/api/story' && req.method === 'GET') {
+        const code = String(url.searchParams.get('code') || '').toUpperCase();
+        const slug = String(url.searchParams.get('slug') || '');
+        const fids = await listKeys(env, 'f/');
+        let family = null;
+        for (const k of fids) {
+          const f = await getJSON(env, k);
+          if (f && f.code && f.code.toUpperCase() === code) { family = f; break; }
+        }
+        if (!family) return bad('كود العيلة مش صحيح', 403);
+        const weekNums = Array.isArray(family.weeks) ? family.weeks : [];
+        let found = null;
+        for (const n of weekNums) {
+          const a = await getJSON(env, `a/${family.id}/${pad(n)}`);
+          if (a && a.slug === slug) { found = { a, n }; break; }
+        }
+        if (!found) return bad('الحكاية مش موجودة', 404);
+        const q = await getJSON(env, `q/${family.id}/${pad(found.n)}`);
+        const elder = await getJSON(env, `m/${family.id}/${family.elderId}`);
+        const voiceKeys = await listKeys(env, `v/${family.id}/${pad(found.n)}/`);
+        const voices = (await Promise.all(voiceKeys.map((k) => getJSON(env, k)))).filter(Boolean);
+        return json({
+          familyName: family.name,
+          year: family.yearStart,
+          elder: elder ? { name: elder.name, city: elder.city, birthYear: elder.birthYear } : null,
+          question: q ? q.text : '',
+          story: found.a,
+          voices,
+          audioUrl: `${url.origin}/api/audio?k=${encodeURIComponent(found.a.audioKey)}&code=${code}`,
+        });
+      }
+
       // ---- audio ----
       if (path === '/api/audio' && req.method === 'GET') {
         const key = url.searchParams.get('k') || '';
         if (!key.startsWith('au/')) return bad('مفتاح غير مسموح', 400);
         const tok = await resolveToken(env, url.searchParams.get('t'));
-        if (!tok) return bad('الرابط مش صحيح', 401);
+        const code = String(url.searchParams.get('code') || '').toUpperCase();
         const parts = key.split('/');
         const fidFromKey = key.startsWith('au/q/') || key.startsWith('au/a/') || key.startsWith('au/v/') ? parts[2] : null;
-        if (fidFromKey && fidFromKey !== tok.fid) return bad('الصوت مش من عيلتك', 403);
+        if (!tok) {
+          if (!code || !fidFromKey) return bad('الرابط مش صحيح', 401);
+          const fam = await getJSON(env, 'f/' + fidFromKey);
+          if (!fam || !fam.code || fam.code.toUpperCase() !== code) return bad('كود العيلة مش صحيح', 403);
+        } else if (fidFromKey && fidFromKey !== tok.fid) {
+          return bad('الصوت مش من عيلتك', 403);
+        }
         const { value, metadata } = await env.KV.getWithMetadata(key, 'arrayBuffer');
         if (!value) return bad('الصوت مش موجود', 404);
         return new Response(value, {

@@ -1,7 +1,7 @@
-import { api, fetchAudioBlob } from './api.js?v4';
-import { Recorder, canRecord } from './audio.js?v4';
-import { store, elderOf, builderOf, lastWeek, memberById, weeksAnswered } from './store.js?v4';
-import { esc, ar, dur, durWords, dateAr, shortDate, roleLabel, audioBox, sheet, closeSheet, toast, copyText, waLink, shareAudio, pageNo } from './ui.js?v4';
+import { api, fetchAudioBlob } from './api.js?v5';
+import { Recorder, canRecord } from './audio.js?v5';
+import { store, elderOf, builderOf, lastWeek, memberById, weeksAnswered } from './store.js?v5';
+import { esc, ar, dur, durWords, dateAr, shortDate, roleLabel, audioBox, sheet, closeSheet, toast, copyText, waLink, shareAudio, pageNo } from './ui.js?v5';
 
 const BUILD = 'v1.0';
 
@@ -485,22 +485,31 @@ export async function week({ session, refresh }) {
 // ---------------- timeline ----------------
 export async function timeline({ session }) {
   const elder = elderOf(session);
-  const weeks = (session.weeks || []).filter((w) => w.question);
-  const rows = weeks.slice().reverse().map((w) => {
-    const a = w.answer;
-    return '<div class="card">' +
-      '<div class="meta"><span>الأسبوع ' + ar(w.number) + '</span>' + (a && a.recordedAt ? '<span>' + esc(shortDate(a.recordedAt)) + '</span>' : '') +
-      (a ? '<span>' + durWords(a.durationS) + '</span>' : '<span>لسا</span>') + '</div>' +
-      '<p class="q" style="margin-top:6px">' + esc((a && a.title) || w.question.text) + '</p>' +
-      (a && a.transcript ? '<p class="tiny" style="margin-top:6px">' + esc(a.transcript.slice(0, 110)) + (a.transcript.length > 110 ? '…' : '') + '</p>' : '') +
-      (a ? '<div class="row" style="margin-top:10px"><audio controls preload="none" style="width:100%" src="' + esc(api.audio(a.audioKey)) + '"></audio></div>' : '') +
-      (a && a.slug ? '<a class="btn small ghost" style="margin-top:8px" href="#/story/' + esc(a.slug) + '">افتح الحكاية</a>' : '') +
-      '</div>';
-  }).join('');
+  const weeks = (session.weeks || []).filter((w) => w.question && w.answer);
+  const byYear = {};
+  for (const w of weeks) {
+    const y = (w.answer.recordedAt || '').slice(0, 4) || String(session.family.yearStart);
+    (byYear[y] = byYear[y] || []).push(w);
+  }
+  const years = Object.keys(byYear).sort().reverse();
+  const rows = years.map((y) =>
+    '<div class="hr-dot"><span>' + ar(y) + '</span></div>' +
+    byYear[y].slice().reverse().map((w) => {
+      const a = w.answer;
+      return '<div class="card">' +
+        '<div class="meta"><span>الأسبوع ' + ar(w.number) + '</span><span>' + esc(shortDate(a.recordedAt)) + '</span>' +
+        '<span>' + durWords(a.durationS) + '</span></div>' +
+        '<p class="q" style="margin-top:6px">' + esc(a.title || w.question.text) + '</p>' +
+        (a.transcript ? '<p class="tiny" style="margin-top:6px">' + esc(a.transcript.slice(0, 110)) + (a.transcript.length > 110 ? '…' : '') + '</p>' : '') +
+        '<div class="row" style="margin-top:10px"><audio controls preload="none" style="width:100%" src="' + esc(api.audio(a.audioKey)) + '"></audio></div>' +
+        '<a class="btn small ghost" style="margin-top:8px" href="#/story/' + esc(a.slug) + '">افتح الحكاية</a>' +
+        '</div>';
+    }).join('')
+  ).join('');
 
   const html = '<div class="page">' + head('الخط الزمني', ar(weeks.length) + ' حكايات') +
     '<div class="field"><input type="text" id="search" placeholder="دوّر بالكلام…"></div>' +
-    '<div id="list">' + (rows || '<p class="lede">ما في حكايات بعد. أول حكاية بتبلش لما تجاوب ' + esc(elder ? elder.name : 'الكبير') + '.</p>') + '</div>' +
+    '<div id="list">' + (rows || '<p class="lede">ما في حكايات بعد.</p>') + '</div>' +
     pageNo(13) + '</div>';
 
   return {
@@ -518,8 +527,26 @@ export async function timeline({ session }) {
 }
 
 // ---------------- story ----------------
-export async function story({ session, param }) {
-  const wk = (session.weeks || []).find((w) => w.answer && w.answer.slug === param);
+export async function story({ session, param, query }) {
+  const code = query && query.get('code');
+  if (code) {
+    let data;
+    try { data = await api.publicStory(code, param); }
+    catch (e) { return { html: '<div class="page">' + head('الحكاية', '') + '<div class="err">الكود مش صحيح أو الحكاية مش موجودة.</div><a class="btn ghost" href="#/start">افتح التطبيق</a></div>' }; }
+    const a = data.story;
+    const elder = data.elder || {};
+    const html = '<div class="page">' +
+      head('الأسبوع ' + ar(a.weekNumber) + (a.title ? ' · ' + a.title : ''), data.familyName) +
+      (data.question ? '<p class="question-big">' + esc(data.question) + '</p>' : '') +
+      audioBox(data.audioUrl, 'صوتها على الحكاية', durWords(a.durationS)) +
+      '<div class="sign">' + esc([elder.name, elder.city].filter(Boolean).join(' · ')) + ' · ' + esc(dateAr(a.recordedAt)) + '</div>' +
+      '<div class="hr-dot"><span>·</span></div>' +
+      '<p class="body">' + esc(a.transcript || 'التفريغ لسا ما جهز.') + '</p>' +
+      pageNo(a.weekNumber + 6) + '</div>';
+    return { html };
+  }
+
+  const wk = ((session && session.weeks) || []).find((w) => w.answer && w.answer.slug === param);
   const elder = elderOf(session);
   if (!wk) {
     return { html: '<div class="page">' + head('الحكاية', '') + '<p class="lede">ما لقينا هالحكاية.</p><a class="btn ghost" href="#/timeline">الخط الزمني</a></div>' };
@@ -534,8 +561,7 @@ export async function story({ session, param }) {
     '<p class="body">' + esc(a.transcript || 'التفريغ لسا ما جهز.') + '</p>' +
     ((wk.voices || []).length
       ? '<div class="hr-dot"><span>·</span></div><p class="label">أصوات العيلة على نفس الحكاية</p><ul class="list">' +
-        wk.voices.map((v) => '<li><span class="who">' + esc(v.memberName) + '<small>' + esc(v.city || '') + ' · ' + durWords(v.durationS) + '</small></span>' +
-          '<audio controls preload="none" style="max-width:160px" src="' + esc(api.audio(v.audioKey)) + '"></audio></li>').join('') + '</ul>'
+        wk.voices.map((v) => '<li><span class="who">' + esc(v.memberName) + '<small>' + esc(v.city || '') + ' · ' + durWords(v.durationS) + '</small></span></li>').join('') + '</ul>'
       : '') +
     pageNo(wk.number + 6) + '</div>';
   return { html };
@@ -751,18 +777,145 @@ export async function settings({ session }) {
 }
 
 // ---------------- book ----------------
+function splitSentences(text) {
+  const out = [];
+  let cur = '';
+  const s = String(text || '').trim();
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    cur += ch;
+    if (ch === '.' || ch === '؟' || ch === '!') { out.push(cur.trim()); cur = ''; }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out.filter(Boolean);
+}
+
+function paragraphs(text, count) {
+  const sents = splitSentences(text);
+  if (!sents.length) return [''];
+  const size = Math.ceil(sents.length / count);
+  const out = [];
+  for (let i = 0; i < sents.length; i += size) out.push(sents.slice(i, i + size).join(' '));
+  return out;
+}
+
+function qrSvg(text) {
+  try {
+    const q = window.qrcode(0, 'M');
+    q.addData(text);
+    q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch (e) {
+    return '<div class="cap-s">ما قدرنا نرسم الكود</div>';
+  }
+}
+
+function ageOf(birthYear) {
+  if (!birthYear) return null;
+  const y = new Date().getFullYear() - Number(birthYear);
+  return y > 0 ? y : null;
+}
+
+function pg(cls, n, inner) {
+  return '<section class="pg ' + cls + '">' + inner +
+    '<span class="folio">' + ar(n) + '</span>' +
+    '<span class="foot">نص تجريبي للعرض · حكايتنا</span></section>';
+}
+
+function runningHead(right, left) {
+  return '<div class="rh"><span>' + esc(right) + '</span><span>' + esc(left) + '</span></div><div class="rh-line"></div>';
+}
+
+export function bookPages(session) {
+  const family = session.family;
+  const elder = elderOf(session);
+  const stories = (session.weeks || []).filter((w) => w.question && w.answer);
+  const code = family.code || '';
+  const elderAge = elder ? ageOf(elder.birthYear) : null;
+  const elderSign = [elder ? elder.name : '', elderAge ? ar(elderAge) + ' سنة' : '', elder && elder.city ? elder.city : ''].filter(Boolean).join(' · ');
+
+  const pages = [];
+  let n = 1;
+
+  pages.push(pg('right', n++, '<div class="opening-name">' + esc(family.name) + '</div>' +
+    '<p class="opening-line">اثنان وخمسون سؤالًا، وثلاثة أصوات، وسنة واحدة</p>' +
+    '<p class="year">' + ar(family.yearStart) + '</p>'));
+  const firstQ = stories.length ? stories[0].question.text : '—';
+  pages.push(pg('left', n++, '<p class="q-alone">' + esc(firstQ) + '</p>'));
+
+  for (const w of stories) {
+    const a = w.answer;
+    const title = a.title || w.question.text;
+    const dateTxt = dateAr(a.recordedAt);
+    const ps = paragraphs(a.transcript || '', 3);
+    pages.push(pg('right', n++,
+      runningHead('الأسبوع ' + ar(w.number) + ' · ' + title, family.name) +
+      '<h2 class="title">' + esc(title) + '</h2>' +
+      '<p class="deck">حكاية من الأسبوع ' + ar(w.number) + ' · ' + esc(dateTxt) + '</p>' +
+      ps.map((p) => '<p class="story">' + esc(p) + '</p>').join('') +
+      '<div class="sign">' + esc(elderSign) + '</div>'));
+    const voices = w.voices || [];
+    pages.push(pg('left', n++,
+      '<p class="title" style="font-size:13pt;margin-bottom:6mm">أصوات العيلة على نفس الحكاية</p>' +
+      (voices.length
+        ? voices.map((v) => '<div class="voice"><div class="vname">' + esc(v.memberName || '') + '</div>' +
+            '<div class="vcity">' + esc(v.city || '') + ' · ' + durWords(v.durationS) + '</div></div>').join('')
+        : '<p class="story" style="opacity:.6">ما في أصوات على هالحكاية بعد.</p>')));
+    const storyUrl = location.origin + location.pathname + '#/story/' + encodeURIComponent(a.slug) + '?code=' + encodeURIComponent(code);
+    pages.push(pg('right', n++,
+      '<p class="title" style="font-size:14pt">صوتها على الورق</p>' +
+      '<div class="qrbox">' + qrSvg(storyUrl) + '</div>' +
+      '<p class="cap">امسح الكود بأي كاميرا وبتسمعها تحكي عن ' + esc(title) + '</p>' +
+      '<div class="sign"><div class="cap-s">المدّة ' + durWords(a.durationS) + ' · الجواب كامل، بلا مونتاج</div>' +
+      '<div class="cap-s">الأسبوع ' + ar(w.number) + ' · ' + esc(dateTxt) + '</div></div>'));
+    const segs = Array.isArray(a.segments) ? a.segments : [];
+    let pullLine = '';
+    let pullLabel = 'من الجواب';
+    if (segs.length) {
+      const best = segs.slice().sort((x, y) => (y.text || '').length - (x.text || '').length)[0];
+      pullLine = (best.text || '').trim();
+      const mm = Math.floor((best.start || 0) / 60);
+      const ss = Math.round((best.start || 0) % 60);
+      pullLabel = 'من الجواب، الدقيقة ' + ar(mm) + ':' + ar(String(ss).padStart(2, '0'));
+    } else {
+      const s = splitSentences(a.transcript || '');
+      pullLine = (s[1] || s[0] || '').trim();
+    }
+    pages.push(pg('left', n++,
+      '<p class="cap-s">' + esc(pullLabel) + '</p>' +
+      '<p class="pull">«' + esc(pullLine) + '»</p>' +
+      '<div class="sign">' + esc([elder ? elder.name : '', elder && elder.city ? elder.city : ''].filter(Boolean).join(' · ')) + '</div>'));
+  }
+  return { pages, stories, code };
+}
+
 export async function book({ session }) {
-  const n = weeksAnswered(session);
-  const html = '<div class="page">' + head('الكتاب', ar(n) + ' من ' + ar(52)) +
-    '<p class="lede">' + ar(n) + ' حكاية من ٥٢. الكتاب بيطلع آخر السنة: صفحة لكل حكاية، وصفحة صوت بـQR.</p>' +
-    '<div class="hr-dot"><span>·</span></div>' +
-    '<p class="label">التيمبلتات (جاهزة، بتختار وقت الطلب)</p>' +
-    '<ul class="list">' +
-      '<li><span class="who">تايب رايتر<small>Amiri Typewriter · ورق كريمي</small></span></li>' +
-      '<li><span class="who">نسخ نظيف<small>Noto Naskh Arabic · ورق عاجي</small></span></li>' +
-      '<li><span class="who">كلاسيكي دافئ<small>Amiri · ورق عتيق</small></span></li>' +
-    '</ul>' +
-    '<div class="notice">الـPDF والـQR وصفحات الصوت مش بهالنسخة. ما في معاينة مزيفة.</div>' +
-    pageNo(17) + '</div>';
-  return { html };
+  const { pages, stories, code } = bookPages(session);
+  const html = '<div class="page">' + head('الكتاب', ar(stories.length) + ' من ' + ar(52)) +
+    '<p class="tiny">الكتاب بيتولّد من نفس الكود اللي بتشوفه على الشاشة: صفحة لكل حكاية، وصفحة صوت بكود QR. الورق والخط والحبر بيتغيّروا بالتيمبلت، والتخطيط واحد.</p>' +
+    '<div class="bookbar" id="tplbar">' +
+      '<button class="chip" data-tpl="1" aria-pressed="true">١ · تايب رايتر</button>' +
+      '<button class="chip" data-tpl="2" aria-pressed="false">٢ · نسخ نظيف</button>' +
+      '<button class="chip" data-tpl="3" aria-pressed="false">٣ · كلاسيكي دافئ</button>' +
+    '</div>' +
+    '<button id="printBtn">احفظ الكتاب PDF</button>' +
+    '<p class="tiny book-note" id="bookNote">' + (code ? 'كود العيلة: ' + esc(code) + ' · ' : '') +
+      'الصفحة اليمين رقمها أصغر. ظل الطيّة على الشاشة بس، وبينشال بالطباعة.</p>' +
+    '</div>' +
+    '<div class="book tpl-1" id="book">' + pages.join('') + '</div>';
+
+  return {
+    html,
+    after(root) {
+      const bookEl = root.querySelector('#book');
+      root.querySelectorAll('#tplbar .chip').forEach((b) => {
+        b.onclick = () => {
+          root.querySelectorAll('#tplbar .chip').forEach((x) => x.setAttribute('aria-pressed', 'false'));
+          b.setAttribute('aria-pressed', 'true');
+          bookEl.className = 'book tpl-' + b.dataset.tpl;
+        };
+      });
+      root.querySelector('#printBtn').onclick = () => window.print();
+    },
+  };
 }

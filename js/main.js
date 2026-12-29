@@ -1,7 +1,7 @@
-import { api } from './api.js?v4';
-import { store } from './store.js?v4';
-import * as screens from './screens.js?v4';
-import { esc, toast } from './ui.js?v4';
+import { api } from './api.js?v5';
+import { store } from './store.js?v5';
+import * as screens from './screens.js?v5';
+import { esc, toast } from './ui.js?v5';
 
 const app = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -75,6 +75,12 @@ async function route() {
       return;
     }
     if (!store.token) {
+      if (key === 'story' && query.get('code')) {
+        const out = await screens.story({ param, query, session: null });
+        app.innerHTML = out.html;
+        if (out.after) out.after(app);
+        return;
+      }
       location.hash = '#/start';
       return;
     }

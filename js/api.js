@@ -1,4 +1,4 @@
-import { store } from './store.js?v4';
+import { store } from './store.js?v5';
 
 export const API = 'https://hikayatna-api.abd88926.workers.dev';
 
@@ -57,6 +57,7 @@ export const api = {
       method: 'POST', body: blob,
       headers: { 'Content-Type': 'application/octet-stream', 'X-Mime': mime, 'X-Duration': String(duration) },
     }),
+  publicStory: (code, slug) => call(`/api/story?code=${encodeURIComponent(code)}&slug=${encodeURIComponent(slug)}`),
   audio: (key) => `${API}/api/audio?k=${encodeURIComponent(key)}&t=${encodeURIComponent(store.token || '')}`,
 };
 
