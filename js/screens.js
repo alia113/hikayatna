@@ -213,6 +213,181 @@ export async function family({ session, refresh }) {
   };
 }
 
+// ---------------- question engine screen ----------------
+let qCache = { week: null, data: null };
+
+export async function question({ session, refresh }) {
+  const wk = lastWeek(session);
+  const elder = elderOf(session);
+
+  if (!wk) {
+    const html = '<div class="page">' + head('السؤال', '') +
+      '<p class="lede">ما في أسبوع مفتوح بعد.</p>' +
+      '<button id="openWeek">افتح الأسبوع الأول</button>' + pageNo(7) + '</div>';
+    return {
+      html,
+      after(root) {
+        root.querySelector('#openWeek').onclick = async () => {
+          await api.openWeek(store.token, 1);
+          await refresh();
+          location.hash = '#/question';
+        };
+      },
+    };
+  }
+
+  const html = '<div class="page">' + head('سؤال الأسبوع ' + ar(wk.number), elder ? elder.name : '') +
+    '<p class="tiny">اختار واحد من التلاتة، أو عدّل الصياغة بكلماتك. السؤال لازم يكون رد على شي قالته هي.</p>' +
+    '<div id="candBox"><div class="loading">عم نفكر بالسؤال…</div></div>' +
+    '<div id="manualBox" hidden>' +
+      '<div class="field"><label>السؤال النهائي</label><textarea id="qtext" placeholder="مين كان يصلّحه؟"></textarea></div>' +
+      '<button id="approve">اعتمد السؤال</button>' +
+    '</div>' +
+    pageNo(7) + '</div>';
+
+  return {
+    html,
+    after(root) {
+      const box = root.querySelector('#candBox');
+      const manual = root.querySelector('#manualBox');
+      const ta = root.querySelector('#qtext');
+
+      async function approve(text, cand) {
+        const btn = root.querySelector('#approve');
+        btn.disabled = true; btn.textContent = 'عم نعتمد…';
+        try {
+          await api.approve(store.token, {
+            weekNumber: wk.number,
+            text,
+            sourceQuote: cand ? cand.quote : '',
+            sourceAnswerId: qCache.data && qCache.data.source ? qCache.data.source.answerId : null,
+            sourceWeekNumber: qCache.data && qCache.data.source ? qCache.data.source.weekNumber : null,
+            topic: cand ? cand.topic : '',
+            candidates: (qCache.data && qCache.data.candidates) || [],
+          });
+          await refresh();
+          location.hash = '#/record-question';
+        } catch (e) {
+          btn.disabled = false; btn.textContent = 'اعتمد السؤال';
+          toast(e.message);
+        }
+      }
+
+      async function load() {
+        try {
+          const data = (qCache.week === wk.number && qCache.data) ? qCache.data : await api.candidates(store.token);
+          qCache = { week: wk.number, data };
+          const cs = data.candidates || [];
+          manual.hidden = false;
+          if (!cs.length) {
+            box.innerHTML = '<div class="err">' + esc(data.error || 'المحرك ما طلّع أسئلة مقبولة.') + '</div>' +
+              '<p class="tiny">اكتب السؤال بنفسك — بيكفي إنه يكون رد على شي قالته.</p>';
+            root.querySelector('#approve').onclick = () => approve(ta.value.trim(), null);
+            return;
+          }
+          const srcLine = data.source
+            ? '<p class="tiny">آخر جواب: الأسبوع ' + ar(data.source.weekNumber) + (data.source.title ? ' · ' + esc(data.source.title) : '') + '</p>'
+            : '<p class="tiny">أول سؤال بالعيلة — ما في جواب سابق.</p>';
+          box.innerHTML = srcLine + cs.map((c, i) =>
+            '<div class="card pick" data-i="' + i + '" aria-pressed="false">' +
+              '<p class="q">' + esc(c.text) + '</p>' +
+              (c.quote ? '<p class="quote">«' + esc(c.quote) + '»</p>' : '') +
+            '</div>').join('') +
+            '<p class="tiny">اختار واحد، وبعدها بتقدر تعدّل الصياغة.</p>';
+
+          ta.value = cs[0].text;
+          let picked = 0;
+          const cards = [...box.querySelectorAll('.card.pick')];
+          cards.forEach((card) => {
+            card.onclick = () => {
+              picked = Number(card.dataset.i);
+              cards.forEach((c) => c.setAttribute('aria-pressed', c === card ? 'true' : 'false'));
+              ta.value = cs[picked].text;
+            };
+          });
+          cards[0].setAttribute('aria-pressed', 'true');
+          root.querySelector('#approve').onclick = () => approve(ta.value.trim(), cs[picked]);
+        } catch (e) {
+          box.innerHTML = '<div class="err">' + esc(e.message || 'ما قدرنا نولد أسئلة') + '</div>';
+          manual.hidden = false;
+          root.querySelector('#approve').onclick = () => approve(ta.value.trim(), null);
+        }
+      }
+      load();
+    },
+  };
+}
+
+// ---------------- record the question in the builder's voice ----------------
+export async function recordQuestion({ session, refresh }) {
+  const wk = lastWeek(session);
+  const elder = elderOf(session);
+  const q = wk && wk.question;
+  if (!q) { location.hash = '#/question'; return { html: '' }; }
+
+  const link = elder ? elderUrl(elder) : '';
+  const already = q.audioKey;
+
+  const html = '<div class="page">' + head('سجّل السؤال بصوتك', 'الأسبوع ' + ar(wk.number)) +
+    '<p class="question-big">' + esc(q.text) + '</p>' +
+    (q.sourceQuote ? '<p class="quote">«' + esc(q.sourceQuote) + '»</p>' : '') +
+    '<div id="recBox">' + (already
+      ? '<div class="notice">السؤال مسجّل بصوتك. بتقدر تعيده.</div>' + audioBox(api.audio(q.audioKey), 'سؤالك بصوتك', durWords(q.audioDuration || 0))
+      : recorderMarkup({ label: '● احكي السؤال', note: '١٥ ثانية كفاية. صوتك إنت هو اللي بيوصلها، مش صوت روبوت.' })) + '</div>' +
+    '<div id="shareBox"></div>' +
+    pageNo(9) + '</div>';
+
+  return {
+    html,
+    after(root) {
+      const recBox = root.querySelector('#recBox');
+      const shareBox = root.querySelector('#shareBox');
+
+      function renderShare(question) {
+        shareBox.innerHTML = '<div class="hr-dot"><span>·</span></div>' +
+          '<h2 class="t-type" style="font-size:18px;color:var(--door)">ابعت من واتسابك</h2>' +
+          '<p class="tiny">الصوت أول، وبعده اللينك. مش نص طويل ولا تعليمات.</p>' +
+          '<button id="sendAudio">١ · ابعت الصوت</button>' +
+          '<a class="btn ghost" id="sendLink" href="' + esc(waLink(elder ? elder.phone : '', link)) + '" target="_blank" rel="noopener">٢ · ابعت اللينك</a>' +
+          '<div class="share-line">' + esc(link) + '</div>' +
+          '<button class="btn quiet small" id="copyLink" style="margin-top:8px">انسخ اللينك</button>';
+        shareBox.querySelector('#sendAudio').onclick = async () => {
+          try {
+            const blob = await fetchAudioBlob(question.audioKey);
+            const out = await shareAudio(blob, 'sual-' + wk.number + '.m4a', 'سؤال الأسبوع');
+            if (out === 'downloaded') toast('نزل الصوت على جهازك. ابعتو من واتساب.');
+          } catch (e) { toast('ما قدرنا نجهز الصوت: ' + e.message); }
+        };
+        shareBox.querySelector('#copyLink').onclick = async (e) => {
+          await copyText(link);
+          e.target.textContent = 'اننسخ';
+          setTimeout(() => { e.target.textContent = 'انسخ اللينك'; }, 1500);
+        };
+      }
+
+      if (already) renderShare(q);
+
+      wireRecorder(root, {
+        max: 30,
+        onDone: async (out) => {
+          recBox.innerHTML = '<div class="loading">عم نرفع الصوت…</div>';
+          try {
+            const res = await api.uploadQuestionAudio(store.token, wk.number, out.blob, out.mime, out.duration);
+            await refresh();
+            recBox.innerHTML = '<div class="ok-line">وصل السؤال بصوتك.</div>' +
+              audioBox(api.audio(res.question.audioKey), 'سؤالك بصوتك', durWords(out.duration));
+            renderShare(res.question);
+          } catch (e) {
+            recBox.innerHTML = '<div class="err">الرفع فشل: ' + esc(e.message) + '</div>' +
+              recorderMarkup({ label: '● جرّب تاني', note: '' });
+            wireRecorder(root, { max: 30, onDone: () => location.reload() });
+          }
+        },
+      });
+    },
+  };
+}
+
 // ---------------- week page ----------------
 export async function week({ session, refresh }) {
   const wk = lastWeek(session);
