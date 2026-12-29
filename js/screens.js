@@ -1,7 +1,7 @@
-import { api, fetchAudioBlob } from './api.js';
-import { Recorder, canRecord } from './audio.js';
-import { store, elderOf, builderOf, lastWeek, memberById, weeksAnswered } from './store.js';
-import { esc, ar, dur, durWords, dateAr, shortDate, roleLabel, audioBox, sheet, closeSheet, toast, copyText, waLink, shareAudio, pageNo } from './ui.js';
+import { api, fetchAudioBlob } from './api.js?v3';
+import { Recorder, canRecord } from './audio.js?v3';
+import { store, elderOf, builderOf, lastWeek, memberById, weeksAnswered } from './store.js?v3';
+import { esc, ar, dur, durWords, dateAr, shortDate, roleLabel, audioBox, sheet, closeSheet, toast, copyText, waLink, shareAudio, pageNo } from './ui.js?v3';
 
 const BUILD = 'v1.0';
 

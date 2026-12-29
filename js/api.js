@@ -1,4 +1,4 @@
-import { store } from './store.js';
+import { store } from './store.js?v3';
 
 export const API = 'https://hikayatna-api.abd88926.workers.dev';
 
