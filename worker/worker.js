@@ -77,7 +77,7 @@ function topicOf(quote) {
 const BANNED = /موت|مات|ميت|جناز|قبر|مرض|مريض|دوا|عملي[ةه]|سياس|انتخاب|حكوم|فلوس|مصاري|قروش|دين|خلاف|خناق|مشكل|حرب|طلاق/;
 
 function checkCandidate(text, quote, transcriptNorm) {
-  const t = String(text || '').trim().replace(/^["«»\s]+|["«»\s]+$/g, '');
+  const t = String(text || '').trim().replace(/^["«»\s]+|["«»\s]+$/g, '').replace(/\?/g, '؟');
   if (!t) return { ok: false, why: 'فاضي' };
   const words = t.split(/\s+/).filter(Boolean);
   if (words.length >= 12) return { ok: false, why: 'طويل' };

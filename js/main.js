@@ -1,7 +1,7 @@
-import { api } from './api.js?v3';
-import { store } from './store.js?v3';
-import * as screens from './screens.js?v3';
-import { esc, toast } from './ui.js?v3';
+import { api } from './api.js?v4';
+import { store } from './store.js?v4';
+import * as screens from './screens.js?v4';
+import { esc, toast } from './ui.js?v4';
 
 const app = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');
@@ -80,7 +80,8 @@ async function route() {
     }
     const session = await refresh();
     if (!session) { location.hash = '#/start'; return; }
-    const fn = screens[key] || screens.home;
+    const camel = key.replace(/-([a-z])/g, (m, c) => c.toUpperCase());
+    const fn = screens[key] || screens[camel] || screens.home;
     const out = await fn({ session, param, query, refresh });
     app.innerHTML = out.html;
     if (out.after) out.after(app);
