@@ -1,0 +1,10 @@
+name = "hikayatna-api"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "d1c4efc5c521465396ce950210dff9b4"

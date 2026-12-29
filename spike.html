@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F5F1E6">
+<title>حكايتنا · فحص التسجيل</title>
+<style>
+  :root{
+    --paper:#F5F1E6; --ink:#23201c; --door:#2C4A66; --rule:#c9c0a9; --muted:#6f6757;
+    --font-type:'Amiri Typewriter','Courier New',monospace;
+    --font-naskh:'Noto Naskh Arabic',serif;
+    --font-sans:'Noto Sans Arabic',system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--paper);color:var(--ink)}
+  body{font-family:var(--font-sans);font-size:16px;line-height:1.75;padding:18px 16px 40px;max-width:520px;margin:0 auto}
+  h1{font-family:var(--font-type);font-size:26px;font-weight:400;margin:6px 0 2px}
+  .sub{color:var(--muted);font-size:14px;margin:0 0 18px}
+  .card{background:#fbf8ef;border:1px solid var(--rule);padding:16px;margin:0 0 14px}
+  .row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dotted var(--rule)}
+  .row:last-child{border:0}
+  .k{color:var(--muted)}
+  .v{font-family:var(--font-sans);font-weight:500;text-align:left;direction:ltr}
+  button{font-family:var(--font-sans);font-size:18px;padding:16px 20px;width:100%;border:1px solid var(--door);background:var(--door);color:#f7f3e8;border-radius:2px;margin-top:10px}
+  button.ghost{background:transparent;color:var(--door)}
+  button:disabled{opacity:.45}
+  .rec{background:#7d2b2b;border-color:#7d2b2b}
+  #timer{font-family:var(--font-type);font-size:44px;text-align:center;letter-spacing:2px;margin:6px 0}
+  #level{height:8px;background:#e4dcc6;position:relative;overflow:hidden;margin:10px 0 4px}
+  #level i{position:absolute;inset:0 auto 0 0;width:0%;background:var(--door);transition:width .08s linear}
+  #log{font-family:var(--font-sans);font-size:12px;max-height:230px;overflow:auto;direction:rtl}
+  #log div{padding:3px 0;border-bottom:1px dotted var(--rule)}
+  #log b{color:var(--door);font-weight:500}
+  audio{width:100%;margin-top:10px}
+  .warn{background:#fbeee0;border-color:#d9a86a}
+  .big{font-family:var(--font-naskh);font-size:19px}
+  .ok{color:#2b6b3a}
+  .bad{color:#8d2b2b}
+  a{color:var(--door)}
+</style>
+</head>
+<body>
+<h1>فحص التسجيل</h1>
+<p class="sub">صفحة تجريبية مؤقتة · سجّل ٣ دقايق واسمع حالك. مش جزء من التطبيق.</p>
+
+<div class="card">
+  <div class="row"><span class="k">المتصفح</span><span class="v" id="ua">—</span></div>
+  <div class="row"><span class="k">داخل واتساب؟</span><span class="v" id="inapp">—</span></div>
+  <div class="row"><span class="k">صيغة التسجيل</span><span class="v" id="mime">—</span></div>
+  <div class="row"><span class="k">الميكروفون</span><span class="v" id="perm">—</span></div>
+  <div class="row"><span class="k">حالة الرفع</span><span class="v" id="up">—</span></div>
+</div>
+
+<div class="card">
+  <div id="timer">٠:٠٠</div>
+  <div id="level"><i></i></div>
+  <button id="recBtn">● احكي (٣ دقايق)</button>
+  <button id="stopBtn" class="rec" hidden>■ إيقاف</button>
+  <p class="sub" id="hint" style="margin:12px 0 0">اضغط الزر، ووافق على المايك أول مرة. جرّب تقفل الشاشة، أو تنتقل لتطبيق تاني، وشوف شو بيصير.</p>
+</div>
+
+<div class="card" id="resultCard" hidden>
+  <p class="big" style="margin:0 0 6px">سمع حالك</p>
+  <audio id="localPlay" controls></audio>
+  <div class="row"><span class="k">الحجم</span><span class="v" id="size">—</span></div>
+  <div class="row"><span class="k">المدة</span><span class="v" id="dur">—</span></div>
+  <p class="sub" style="margin:8px 0 0">هاد الصوت من جهازك. تحت، نفس الصوت بعد ما انرفع عالسيرفر.</p>
+  <audio id="srvPlay" controls style="margin-top:10px"></audio>
+  <p class="sub" id="srvNote" style="margin:6px 0 0">—</p>
+</div>
+
+<div class="card">
+  <p class="big" style="margin:0 0 6px">سجل الأحداث</p>
+  <div id="log"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ar = (n) => String(n).replace(/[0-9]/g, d => '٠١٢٣٤٥٣٤٥٦٧٨٩'[d]);
+const logEl = $('log');
+function log(label, val){
+  const d = document.createElement('div');
+  const t = new Date().toLocaleTimeString('ar-EG', {hour12:false});
+  d.innerHTML = '<b>' + t + '</b> · ' + label + (val ? ' · ' + String(val) : '');
+  logEl.prepend(d);
+}
+const ua = navigator.userAgent;
+$('ua').textContent = (ua.match(/iPhone|iPad|Android/) || ['?'])[0];
+const inApp = /WhatsApp|FBAN|FBAV|Instagram|Line|Snapchat/i.test(ua);
+$('inapp').textContent = inApp ? 'نعم' : 'لا';
+log('فتحت الصفحة', inApp ? 'متصفح داخلي' : 'متصفح عادي');
+
+const MIMES = ['audio/mp4','audio/mp4;codecs=mp4a.40.2','audio/aac','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
+let chosen = '';
+if (window.MediaRecorder) {
+  for (const m of MIMES) { if (MediaRecorder.isTypeSupported(m)) { chosen = m; break; } }
+}
+$('mime').textContent = chosen || 'مش مدعوم';
+if (!window.MediaRecorder) log('MediaRecorder', 'مش موجود');
+
+let media = null, rec = null, chunks = [], startedAt = 0, tick = null, ctx = null, analyser = null, stream = null;
+const MAX = 180;
+
+function setTimer(sec){
+  $('timer').textContent = ar(Math.floor(sec/60)) + ':' + ar(String(Math.floor(sec%60)).padStart(2,'0'));
+}
+
+async function start(){
+  try {
+    log('طلب إذن المايك');
+    stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false}});
+    $('perm').textContent = 'شغال';
+    log('المايك شغال');
+    try {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') await ctx.resume();
+      analyser = ctx.createAnalyser(); analyser.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+    } catch(e){ log('محلل الصوت', e.message); }
+    chunks = [];
+    rec = new MediaRecorder(stream, chosen ? {mimeType: chosen} : undefined);
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = finish;
+    rec.onerror = (e) => log('خطأ بالتسجيل', e.error && e.error.name);
+    rec.onpause = () => log('التسجيل توقف مؤقتاً (pause)');
+    rec.onresume = () => log('رجع التسجيل (resume)');
+    rec.start(1000);
+    startedAt = Date.now();
+    $('recBtn').hidden = true; $('stopBtn').hidden = false; $('resultCard').hidden = true;
+    log('بدأ التسجيل', rec.mimeType);
+    tick = setInterval(() => {
+      const s = (Date.now() - startedAt)/1000;
+      setTimer(Math.min(s, MAX));
+      if (analyser){
+        const buf = new Uint8Array(analyser.frequencyBinCount);
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0; for (let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; sum += v*v; }
+        const rms = Math.sqrt(sum/buf.length);
+        $('level').firstElementChild.style.width = Math.min(100, rms*320) + '%';
+      }
+      if (s >= MAX) stop('وصل ٣ دقايق');
+    }, 100);
+  } catch(e){
+    $('perm').textContent = 'مرفوض';
+    log('فشل المايك', e.name + ': ' + e.message);
+    $('hint').textContent = 'ما قدرنا نوصل للمايك. جرّب تفتح الصفحة من سفاري بدل المتصفح الداخلي.';
+  }
+}
+
+function stop(why){
+  if (rec && rec.state !== 'inactive') { log('إيقاف', why || ''); rec.stop(); }
+  clearInterval(tick);
+  if (stream) stream.getTracks().forEach(t=>t.stop());
+  if (ctx) { try{ctx.close();}catch(e){} }
+  $('stopBtn').hidden = true; $('recBtn').hidden = false;
+}
+
+async function finish(){
+  const mime = (rec && rec.mimeType) || chosen || 'audio/mp4';
+  const blob = new Blob(chunks, {type: mime});
+  const dur = Math.round((Date.now() - startedAt)/1000);
+  log('خلص التسجيل', Math.round(blob.size/1024) + ' كيلو · ' + dur + ' ثانية');
+  $('resultCard').hidden = false;
+  $('localPlay').src = URL.createObjectURL(blob);
+  $('size').textContent = Math.round(blob.size/1024) + ' ك.ب';
+  $('dur').textContent = dur + ' ثانية';
+  await upload(blob, mime, dur);
+}
+
+async function upload(blob, mime, dur){
+  const url = 'https://hikayatna-api.abd88926.workers.dev/api/spike/upload';
+  $('up').textContent = 'بيرفع…';
+  log('بدأ الرفع', Math.round(blob.size/1024) + ' ك.ب');
+  try {
+    const res = await fetch(url, {method:'POST', headers:{'Content-Type':'application/octet-stream','X-Mime':mime,'X-Duration':String(dur)}, body:blob});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+    $('up').textContent = 'وصل';
+    log('الرفع خلص', data.id);
+    $('srvPlay').src = data.url;
+    $('srvNote').textContent = 'الصوت من السيرفر · ' + Math.round(data.bytes/1024) + ' ك.ب';
+  } catch(e){
+    $('up').textContent = 'فشل';
+    log('الرفع فشل', e.message);
+    $('srvNote').textContent = 'الرفع فشل: ' + e.message;
+  }
+}
+
+$('recBtn').onclick = start;
+$('stopBtn').onclick = () => stop('إيقاف يدوي');
+
+document.addEventListener('visibilitychange', () => log('visibility', document.visibilityState));
+window.addEventListener('pagehide', () => log('pagehide'));
+window.addEventListener('pageshow', (e) => log('pageshow', e.persisted ? 'من الكاش' : ''));
+window.addEventListener('online', () => log('رجع النت'));
+window.addEventListener('offline', () => log('انقطع النت'));
+navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => log('تغيّر جهاز الصوت'));
+if (navigator.permissions && navigator.permissions.query){
+  navigator.permissions.query({name:'microphone'}).then(p => { $('perm').textContent = p.state; log('حالة إذن المايك', p.state); }).catch(()=>{});
+}
+if (inApp) {
+  const d = document.createElement('div');
+  d.className = 'card warn';
+  d.innerHTML = '<p class="big" style="margin:0 0 6px">إنت جوه متصفح واتساب</p><p class="sub" style="margin:0">هاي الصفحة موجودة عشان نعرف إذا التسجيل بيشتغل من هون. سجّل وشوف. لو المايك ما اشتغل، افتح نفس اللينك من سفاري.</p>';
+  document.body.insertBefore(d, document.body.children[2]);
+}
+</script>
+</body>
+</html>
