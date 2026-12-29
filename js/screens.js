@@ -1,7 +1,7 @@
-import { api, fetchAudioBlob } from './api.js?v5';
-import { Recorder, canRecord } from './audio.js?v5';
-import { store, elderOf, builderOf, lastWeek, memberById, weeksAnswered } from './store.js?v5';
-import { esc, ar, dur, durWords, dateAr, shortDate, roleLabel, audioBox, sheet, closeSheet, toast, copyText, waLink, shareAudio, pageNo } from './ui.js?v5';
+import { api, fetchAudioBlob } from './api.js?v6';
+import { Recorder, canRecord } from './audio.js?v6';
+import { store, elderOf, builderOf, lastWeek, memberById, weeksAnswered } from './store.js?v6';
+import { esc, ar, dur, durWords, dateAr, shortDate, roleLabel, audioBox, sheet, closeSheet, toast, copyText, waLink, shareAudio, pageNo } from './ui.js?v6';
 
 const BUILD = 'v1.0';
 
@@ -804,7 +804,7 @@ function qrSvg(text) {
     const q = window.qrcode(0, 'M');
     q.addData(text);
     q.make();
-    return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    return q.createSvgTag(4, 0);
   } catch (e) {
     return '<div class="cap-s">ما قدرنا نرسم الكود</div>';
   }

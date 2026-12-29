@@ -260,7 +260,14 @@ async function transcribe(env, fid, weekNumber) {
     }
     if (!out) throw new Error(err || 'فشل التفريغ');
     const text = (out.text || '').trim();
-    const alreadyEdited = !!ans.transcriptEditedBy;
+    const live = (await getJSON(env, akey)) || ans;
+    if (live.transcriptEditedBy) {
+      ans.transcript = live.transcript;
+      ans.transcriptEditedBy = live.transcriptEditedBy;
+      ans.transcriptEditedAt = live.transcriptEditedAt;
+      if (!ans.transcriptOriginal) ans.transcriptOriginal = live.transcriptOriginal || text;
+    }
+    const alreadyEdited = !!(live.transcriptEditedBy || ans.transcriptEditedBy);
     const segments = Array.isArray(out.segments)
       ? out.segments.map((s) => ({ start: s.start, end: s.end, text: (s.text || '').trim() }))
       : [];
