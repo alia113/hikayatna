@@ -191,7 +191,7 @@ input:focus,textarea:focus,select:focus{outline:1px solid var(--door);border-col
 .pg .voice{padding:3mm 0;border-bottom:.3pt solid rgba(0,0,0,.12)}
 .pg .pull{font-family:var(--font-naskh);font-size:14pt;line-height:1.8;margin:8mm 0 4mm}
 .pg .qrbox{border:.5pt solid currentColor;padding:5mm;display:flex;align-items:center;justify-content:center;background:#fff;margin:6mm 0 4mm}
-.pg .qrbox svg{width:44mm;height:44mm;display:block}
+.pg .qrbox svg{width:40mm;height:40mm;display:block}
 .pg .cap{font-family:var(--font-naskh);font-size:10pt;line-height:1.8}
 .pg .cap-s{font-family:var(--font-sans);font-size:8pt;color:var(--muted)}
 .pg .opening-name{font-size:30pt;line-height:1.25;margin:26mm 0 4mm}
@@ -235,6 +235,6 @@ input:focus,textarea:focus,select:focus{outline:1px solid var(--door);border-col
   .app{max-width:none;padding:0}
   .book{zoom:1 !important;display:block;gap:0}
   .pg{box-shadow:none !important;page-break-after:always;break-after:page;margin:0}
-  .pg:last-child{page-break-after:auto}
+  .pg:last-child{page-break-after:avoid;break-after:avoid}
   .pg .foot{display:none}
 }

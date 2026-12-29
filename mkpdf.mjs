@@ -6,7 +6,7 @@ const ctx = await browser.newContext({ viewport: { width: 900, height: 1400 } })
 await ctx.addInitScript((t) => { localStorage.setItem('hk_token', t); }, TOK);
 const page = await ctx.newPage();
 page.on('console', m => { if (m.type()==='error') console.log('CONSOLE', m.text().slice(0,160)); });
-await page.goto('https://alia113.github.io/hikayatna/?v=21', { waitUntil: 'networkidle' });
+await page.goto('https://alia113.github.io/hikayatna/?v=23', { waitUntil: 'networkidle' });
 await page.evaluate(() => { location.hash = '#/book'; });
 await page.waitForSelector('.pg', { timeout: 25000 });
 await page.waitForTimeout(2000);
