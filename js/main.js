@@ -1,7 +1,7 @@
-import { api } from './api.js?v8';
-import { store } from './store.js?v8';
-import * as screens from './screens.js?v8';
-import { esc, toast } from './ui.js?v8';
+import { api } from './api.js?v9';
+import { store } from './store.js?v9';
+import * as screens from './screens.js?v9';
+import { esc, toast } from './ui.js?v9';
 
 const app = document.getElementById('app');
 const tabbar = document.getElementById('tabbar');

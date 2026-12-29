@@ -240,3 +240,7 @@ input:focus,textarea:focus,select:focus{outline:1px solid var(--door);border-col
   .pg:last-child{page-break-after:avoid;break-after:avoid}
   .pg .foot{display:none}
 }
+
+.year-grid{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;margin:8px 0 4px}
+.year-grid .cell{font-family:var(--font-sans);font-size:9px;text-align:center;padding:4px 0;border:1px solid var(--rule-soft);color:var(--muted);text-decoration:none;line-height:1.2}
+.year-grid .cell.filled{background:var(--door);color:#f7f3e8;border-color:var(--door)}

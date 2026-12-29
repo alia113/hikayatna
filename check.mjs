@@ -1,0 +1,18 @@
+import { chromium } from 'playwright-core';
+import fs from 'fs';
+const TOK = fs.readFileSync('/tmp/book_t','utf8').trim();
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args:['--no-sandbox'] });
+const c = await b.newContext({ viewport:{width:430,height:900} });
+await c.addInitScript((t)=>localStorage.setItem('hk_token',t), TOK);
+const p = await c.newPage();
+await p.goto('https://alia113.github.io/hikayatna/?v=33', { waitUntil:'networkidle' });
+await p.evaluate(()=>{ location.hash='#/timeline'; });
+await p.waitForTimeout(2500);
+const tl = await p.evaluate(()=>document.getElementById('app').innerText.slice(0,200));
+await p.screenshot({ path:'/downloads/timeline-years.png' });
+await p.evaluate(()=>{ location.hash='#/book'; });
+await p.waitForSelector('.pg',{timeout:20000});
+await p.waitForTimeout(1200);
+const bk = await p.evaluate(()=>({ pages: document.querySelectorAll('.pg').length, chips: [...document.querySelectorAll('#tplbar .chip')].map(c=>c.textContent.trim()) }));
+console.log(JSON.stringify({ tl, bk }));
+await b.close();

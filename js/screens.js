@@ -1,7 +1,7 @@
-import { api, fetchAudioBlob } from './api.js?v8';
-import { Recorder, canRecord } from './audio.js?v8';
-import { store, elderOf, builderOf, lastWeek, memberById, weeksAnswered } from './store.js?v8';
-import { esc, ar, dur, durWords, dateAr, shortDate, roleLabel, audioBox, sheet, closeSheet, toast, copyText, waLink, shareAudio, pageNo } from './ui.js?v8';
+import { api, fetchAudioBlob } from './api.js?v9';
+import { Recorder, canRecord } from './audio.js?v9';
+import { store, elderOf, builderOf, lastWeek, memberById, weeksAnswered } from './store.js?v9';
+import { esc, ar, dur, durWords, dateAr, shortDate, roleLabel, audioBox, sheet, closeSheet, toast, copyText, waLink, shareAudio, pageNo } from './ui.js?v9';
 
 const BUILD = 'v1.0';
 
@@ -509,6 +509,14 @@ export async function timeline({ session }) {
 
   const html = '<div class="page">' + head('الخط الزمني', ar(weeks.length) + ' حكايات') +
     '<div class="field"><input type="text" id="search" placeholder="دوّر بالكلام…"></div>' +
+    '<p class="label">السنة كاملة · ' + ar(52) + ' أسبوع</p>' +
+    '<div class="year-grid">' + Array.from({ length: 52 }, function (_, i) {
+      var n = i + 1;
+      var w = weeks.find(function (x) { return x.number === n; });
+      return w
+        ? '<a class="cell filled" href="#/story/' + esc(w.answer.slug) + '">' + ar(n) + '</a>'
+        : '<span class="cell">' + ar(n) + '</span>';
+    }).join('') + '</div>' +
     '<div id="list">' + (rows || '<p class="lede">ما في حكايات بعد.</p>') + '</div>' +
     pageNo(13) + '</div>';
 
