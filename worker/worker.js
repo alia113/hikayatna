@@ -282,13 +282,19 @@ async function transcribe(env, fid, weekNumber) {
 async function familyPayload(env, fid) {
   const family = await getJSON(env, 'f/' + fid);
   if (!family) return null;
-  const memberKeys = await listKeys(env, `m/${fid}/`);
-  const members = (await Promise.all(memberKeys.map((k) => getJSON(env, k)))).filter(Boolean);
-  const weekKeys = await listKeys(env, `w/${fid}/`);
+  let memberIds = family.members;
+  if (!Array.isArray(memberIds)) {
+    memberIds = (await listKeys(env, `m/${fid}/`)).map((k) => k.split('/').pop());
+  }
+  const members = (await Promise.all(memberIds.map((mid) => getJSON(env, `m/${fid}/${mid}`)))).filter(Boolean);
+  let weekNums = family.weeks;
+  if (!Array.isArray(weekNums)) {
+    weekNums = (await listKeys(env, `w/${fid}/`)).map((k) => Number(k.split('/').pop()));
+  }
   const weeks = [];
-  for (const wk of weekKeys) {
-    const num = Number(wk.split('/').pop());
-    const week = await getJSON(env, wk);
+  for (const num of weekNums.slice().sort((a, b) => a - b)) {
+    const week = await getJSON(env, `w/${fid}/${pad(num)}`);
+    if (!week) continue;
     const question = await getJSON(env, `q/${fid}/${pad(num)}`);
     const answer = await getJSON(env, `a/${fid}/${pad(num)}`);
     const voiceKeys = await listKeys(env, `v/${fid}/${pad(num)}/`);
@@ -306,19 +312,7 @@ export default {
     const path = url.pathname.replace(/\/+$/, '') || '/';
 
     try {
-      if (path === '/api/_debug/model' && req.method === 'POST') {
-        const b = await req.json();
-        const out = {};
-        for (const m of MODELS) {
-          try {
-            const r = await env.AI.run(m, { messages: [{ role: 'user', content: b.prompt || 'قل مرحبا' }], max_tokens: 500, temperature: 0.7 });
-            out[m] = r;
-          } catch (e) { out[m] = { error: String((e && e.message) || e) }; }
-        }
-        return json(out);
-      }
-
-      if (path === '/api/health') return json({ ok: true, service: 'hikayatna', v: 'dbg2', at: new Date().toISOString() });
+      if (path === '/api/health') return json({ ok: true, service: 'hikayatna', v: '4', at: new Date().toISOString() });
 
       // ---- spike 0: throwaway recording test ----
       if (path === '/api/spike/upload' && req.method === 'POST') {
@@ -386,8 +380,14 @@ export default {
           birthYear: b.elderBirthYear ? Number(b.elderBirthYear) : null,
           joinedAt: new Date().toISOString(),
         });
+        const elderToken = rnd(16);
+        elder.inviteToken = elderToken;
+        await putJSON(env, `m/${fid}/${elder.id}`, elder);
+        await putJSON(env, 't/' + elderToken, { fid, mid: elder.id, kind: 'elder' });
         family.builderId = builder.id;
         family.elderId = elder.id;
+        family.members = [builder.id, elder.id];
+        family.weeks = [];
         await putJSON(env, 'f/' + fid, family);
         const builderToken = rnd(20);
         await putJSON(env, 't/' + builderToken, { fid, mid: builder.id, kind: 'member' });
@@ -430,6 +430,9 @@ export default {
           createdAt: new Date().toISOString(),
         };
         await putJSON(env, `m/${tok.fid}/${mid}`, member);
+        family.members = Array.isArray(family.members) ? family.members : [];
+        family.members.push(mid);
+        await putJSON(env, 'f/' + tok.fid, family);
         await putJSON(env, 't/' + inviteToken, { fid: tok.fid, mid, kind: 'invite' });
         return json({ member });
       }
@@ -469,6 +472,9 @@ export default {
             closesAt: new Date(Date.now() + 7 * 864e5).toISOString(),
           };
           await putJSON(env, key, week);
+          family.weeks = Array.isArray(family.weeks) ? family.weeks : [];
+          if (!family.weeks.includes(number)) family.weeks.push(number);
+          await putJSON(env, 'f/' + tok.fid, family);
         }
         return json({ week });
       }
