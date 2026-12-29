@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { store } from './store.js';
-import { screens } from './screens.js';
+import * as screens from './screens.js';
 import { esc, toast } from './ui.js';
 
 const app = document.getElementById('app');
