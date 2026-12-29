@@ -309,8 +309,11 @@ async function familyPayload(env, fid) {
     if (!week) continue;
     const question = await getJSON(env, `q/${fid}/${pad(num)}`);
     const answer = await getJSON(env, `a/${fid}/${pad(num)}`);
-    const voiceKeys = await listKeys(env, `v/${fid}/${pad(num)}/`);
-    const voices = (await Promise.all(voiceKeys.map((k) => getJSON(env, k)))).filter(Boolean);
+    let voices = Array.isArray(week.voices) ? week.voices : null;
+    if (!voices) {
+      const voiceKeys = await listKeys(env, `v/${fid}/${pad(num)}/`);
+      voices = (await Promise.all(voiceKeys.map((k) => getJSON(env, k)))).filter(Boolean);
+    }
     weeks.push({ ...week, question, answer, voices });
   }
   weeks.sort((a, b) => a.number - b.number);
@@ -726,6 +729,12 @@ export default {
           createdAt: new Date().toISOString(),
         };
         await putJSON(env, `v/${tok.fid}/${pad(weekNumber)}/${vid}`, voice);
+        const wkRec = await getJSON(env, `w/${tok.fid}/${pad(weekNumber)}`);
+        if (wkRec) {
+          wkRec.voices = Array.isArray(wkRec.voices) ? wkRec.voices : [];
+          wkRec.voices.push(voice);
+          await putJSON(env, `w/${tok.fid}/${pad(weekNumber)}`, wkRec);
+        }
         return json({ voice });
       }
 
